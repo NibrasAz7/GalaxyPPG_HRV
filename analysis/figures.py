@@ -246,6 +246,7 @@ def load_beat_cache(data_root: str, config_path: str, cache_path: str, jobs: int
 # ---------------------------------------------------------------------------
 
 def figure_pipeline(output_dir: str) -> None:
+<<<<<<< HEAD
     from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
     fig, ax = plt.subplots(figsize=(5.46, 5.6))
@@ -329,6 +330,114 @@ def figure_pipeline(output_dir: str) -> None:
     for j, line in enumerate(["decisions on dev P02-P16;", "untouched test P17-P24;",
                               "primary run: leave-one-subject-out"]):
         ax.text(62.4, 10.4 - j * 3.4, line, fontsize=6.8)
+=======
+    """Overview in two lanes: (A) the pipeline that runs on one wrist device alone and (B) the validation
+    against the ECG, which needs the chest strap and is used for evaluation only."""
+    from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+
+    fig, ax = plt.subplots(figsize=(5.46, 5.3))
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, 100)
+    ax.axis("off")
+    ax.grid(False)
+    fig.subplots_adjust(left=0.005, right=0.995, top=0.995, bottom=0.005)
+    ink = "#444444"
+
+    def rbox(x, y, w, h, fc, ec, lw=1.1, **kw):
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.0,rounding_size=0.9", fc=fc, ec=ec,
+                                    lw=lw, **kw))
+
+    def arrow(x0, y0, x1, y1, dashed=False):
+        ax.add_patch(FancyArrowPatch((x0, y0), (x1, y1), arrowstyle="-|>", mutation_scale=8, lw=1.0, color=ink,
+                                     shrinkA=0, shrinkB=0, linestyle=(0, (3, 2)) if dashed else "-"))
+
+    def block(x, y, w, h, title, lines, color):
+        rbox(x, y, w, h, "white", color, lw=1.3)
+        rbox(x, y + h - 4.2, w, 4.2, color, color, lw=1.3)
+        ax.text(x + w / 2, y + h - 2.1, title, ha="center", va="center", fontsize=6.9, fontweight="bold",
+                color="white")
+        for j, line in enumerate(lines):
+            ax.text(x + w / 2, y + h - 6.9 - j * 3.1, line, ha="center", va="center", fontsize=6.2)
+
+    ax0, aw = 3.0, 42.0          # lane A boxes
+    bx0, bw = 59.0, 38.0         # lane B boxes
+    h = 14.6
+
+    # --- lanes -------------------------------------------------------------------------
+    rbox(1.0, 1.0, aw + 4.0, 85.5, "#EEF4FA", "#9DB7CF", lw=0.9)
+    rbox(bx0 - 2.0, 1.0, bw + 4.0, 85.5, "#F4F4F4", "#AAAAAA", lw=0.9)
+    ax.text(ax0, 83.6, "A  Wearable-only pipeline", fontsize=7.6, fontweight="bold", color="#1F4E79", va="center")
+    ax.text(ax0, 80.6, "PPG and accelerometer of one wrist device", fontsize=6.0, color="#1F4E79", va="center")
+    ax.text(bx0, 83.6, "B  Validation against the ECG", fontsize=7.6, fontweight="bold", color="#333333", va="center")
+    ax.text(bx0, 80.6, "evaluation only; needs the chest strap", fontsize=6.0, color="#333333", va="center")
+
+    # --- devices -----------------------------------------------------------------------
+    half = (aw - 2.0) / 2.0
+    for x, name, rate, color in ((ax0, "Empatica E4", "PPG 64 Hz, ACC 32 Hz", C["E4"]),
+                                 (ax0 + half + 2.0, "Galaxy Watch 5", "PPG 25 Hz, ACC 25 Hz", C["GalaxyWatch"])):
+        rbox(x, 90.0, half, 8.6, color, color)
+        ax.text(x + half / 2, 95.6, name, ha="center", va="center", fontsize=7.0, fontweight="bold", color="white")
+        ax.text(x + half / 2, 92.4, rate, ha="center", va="center", fontsize=6.0, color="white")
+        ax.plot([x + half / 2, x + half / 2], [88.2, 90.0], color=ink, lw=1.0)
+    ax.plot([ax0 + half / 2, ax0 + aw - half / 2], [88.2, 88.2], color=ink, lw=1.0)
+    rbox(bx0, 90.0, bw, 8.6, "#000000", "#000000")
+    ax.text(bx0 + bw / 2, 95.6, "Polar H10 chest strap (reference)", ha="center", va="center", fontsize=7.0,
+            fontweight="bold", color="white")
+    ax.text(bx0 + bw / 2, 92.4, "ECG 130 Hz, ACC 200 Hz", ha="center", va="center", fontsize=6.0, color="white")
+
+    # --- lane A: four stages -----------------------------------------------------------
+    stages = [
+        ("1  Signal preprocessing", ["sample clock, gap and gain-step repair", "motion class from the accelerometer",
+                                     "band-pass, adaptive noise cancelling (E4)"], "#355C7D"),
+        ("2  Beat detection and timing", ["four detectors and a consensus ensemble",
+                                          "one chosen by device and motion class",
+                                          "beat time: tangent foot of the pulse onset"], "#6C5B7B"),
+        ("3  Quality control and correction", ["template quality index per beat",
+                                               "Lipponen-Tarvainen artifact correction",
+                                               "recovery of missed beats from the signal"], "#C06C84"),
+        ("4  HRV indices and segment gates", ["gap-aware segments of at least 30 s",
+                                              "gates: burden, jitter, quality, cadence lock",
+                                              "time-domain, Poincar\u00e9, entropy, spectral"], "#D9822B"),
+    ]
+    ys = [62.8, 43.6, 24.4, 5.2]
+    for y, (title, lines, color) in zip(ys, stages, strict=True):
+        block(ax0, y, aw, h, title, lines, color)
+    arrow(ax0 + aw / 2, 88.2, ax0 + aw / 2, 86.6)          # the device signals enter lane A
+    for upper, lower in itertools.pairwise(ys):
+        arrow(ax0 + aw / 2, upper, ax0 + aw / 2, lower + h + 0.1)
+
+    # --- lane B: three steps -----------------------------------------------------------
+    steps = [
+        ("Clock synchronisation", ["wrist clock against chest-strap clock", "from the two accelerometers",
+                                   "per session, then per window"], "#555555"),
+        ("Beat-level comparison", ["delay estimate per window", "one-to-one matching within \u00b1100 ms",
+                                   "chance level from a shifted beat train"], "#555555"),
+        ("Agreement and yield", ["HR, beat F1, timing and IBI error", "ECG HRV over the identical spans",
+                                 "yield of accepted windows"], "#2A9D8F"),
+    ]
+    yb = [62.8, 34.0, 5.2]
+    for y, (title, lines, color) in zip(yb, steps, strict=True):
+        block(bx0, y, bw, h, title, lines, color)
+    arrow(bx0 + bw / 2, 90.0, bx0 + bw / 2, 86.6)          # the reference enters lane B only
+    arrow(bx0 + bw / 2, yb[0], bx0 + bw / 2, yb[1] + h + 0.1)
+    arrow(bx0 + bw / 2, yb[1], bx0 + bw / 2, yb[2] + h + 0.1)
+
+    # --- what lane B takes from lane A, and the only way back ------------------------------
+    gap_l, gap_r = ax0 + aw + 0.2, bx0 - 0.2
+    mid = (gap_l + gap_r) / 2
+
+    def link(y, label, dashed=False, reverse=False):
+        if reverse:
+            arrow(gap_r, y, gap_l, y, dashed=dashed)
+        else:
+            arrow(gap_l, y, gap_r, y, dashed=dashed)
+        ax.text(mid, y + 1.3, label, ha="center", va="bottom", fontsize=5.6, color=ink, linespacing=0.95)
+
+    link(71.0, "ACC")
+    link(45.0, "beat times")
+    link(11.5, "segments,\nHRV indices")
+    link(54.0, "during\ndevelopment:\ndetector\npriority,\nthresholds", dashed=True, reverse=True)
+>>>>>>> 29f5eac (Updated)
     save_figure(fig, output_dir, "fig01_pipeline")
 
 
@@ -619,6 +728,7 @@ def figure_matching_tolerance(cache: dict, output_dir: str) -> None:
 # Figure 4 - cohort flow / yield
 # ---------------------------------------------------------------------------
 
+<<<<<<< HEAD
 def figure_cohort_flow(flow: pd.DataFrame, output_dir: str) -> None:
     flow = flow[flow["split"] == "all"]
     fig, axes = plt.subplots(1, 2, figsize=(5.46, 3.3), sharey=True)
@@ -641,6 +751,45 @@ def figure_cohort_flow(flow: pd.DataFrame, output_dir: str) -> None:
     handles[-1] = Patch(color="#555555", label="HRV accepted & paired with ECG")
     fig.legend(handles=handles, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.06))
     fig.tight_layout()
+=======
+def figure_cohort_flow(yields: pd.DataFrame, df: pd.DataFrame, output_dir: str) -> None:
+    """HRV yield by condition: share of windows with an accepted segment, with its participant-level
+    95 % confidence interval (``analysis.revision.yield_table``) and the yield of every participant."""
+    yields = yields[yields["split"] == "all"]
+    ppg = df[df["device"].isin(PPG_DEVICES)]
+    fig, axes = plt.subplots(1, 2, figsize=(5.46, 3.4), sharey=True)
+    for ax, device, letter in zip(axes, PPG_DEVICES, "ab", strict=False):
+        g = yields[yields["device"] == device].set_index("condition").reindex(COND)
+        x = np.arange(len(COND))
+        value = g["yield_pct"].to_numpy(float)
+        low, high = g["yield_ci_low"].to_numpy(float), g["yield_ci_high"].to_numpy(float)
+        ax.bar(x, value, color=C[device], alpha=0.35, width=0.72, label="yield (all windows)")
+        ax.errorbar(x, value, yerr=[value - low, high - value], fmt="none", ecolor="black", elinewidth=1.0,
+                    capsize=2.5, label="95% CI (participant bootstrap)")
+        dev = ppg[ppg["device"] == device]
+        for xi, condition in zip(x, COND, strict=False):
+            w = dev[dev["condition"] == condition]
+            for split, offset in (("dev", -0.17), ("test", 0.17)):
+                s_ = w[w["split"] == split]
+                v = 100.0 * (s_["n_segments"].fillna(0) > 0).groupby(s_["participant"], observed=True).mean()
+                jitter = np.random.default_rng(xi).uniform(-0.11, 0.11, len(v))
+                ax.scatter(np.full(len(v), xi + offset) + jitter, v, s=8, color=C[device], alpha=0.55,
+                           marker=SPLIT_MARKERS[split], lw=0, zorder=3)
+            ax.text(xi, 109, f"{int(g.loc[condition, 'n_accepted'])}/{int(g.loc[condition, 'n_windows'])}",
+                    ha="center", va="bottom", fontsize=6.0)
+        _cond_ticks(ax, x, COND)
+        ax.set_ylim(-4, 122)
+        ax.set_yticks([0, 25, 50, 75, 100])
+        ax.set_title(DEVICE_LABELS[device])
+        _panel(ax, letter)
+    axes[0].set_ylabel("HRV yield (% of windows)")
+    interval_handle = axes[0].get_legend_handles_labels()[0][-1]
+    handles = [Patch(color="#777777", alpha=0.45, label="yield, all windows (accepted/total above)"), interval_handle,
+               Line2D([], [], marker="o", ls="", color="#555555", ms=3.5, label="participant (development)"),
+               Line2D([], [], marker="D", ls="", color="#555555", ms=3.5, label="participant (test)")]
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    fig.legend(handles=handles, loc="upper center", ncol=2, fontsize=6.3, bbox_to_anchor=(0.5, 1.0))
+>>>>>>> 29f5eac (Updated)
     save_figure(fig, output_dir, "fig06_cohort_flow")
 
 
@@ -1165,7 +1314,11 @@ def build_all(csv_path: str, output_dir: str, data_root: str, config_path: str,
         ("fig1", lambda: figure_signal_chain(data_root, config_path, output_dir)),
         ("fig2", lambda: figure_clock_sync(df, cache, data_root, config_path, output_dir)),
         ("fig3", lambda: figure_matching_tolerance(cache, output_dir)),
+<<<<<<< HEAD
         ("fig4", lambda: figure_cohort_flow(read("cohort_flow"), output_dir)),
+=======
+        ("fig4", lambda: figure_cohort_flow(read("yield"), df, output_dir)),
+>>>>>>> 29f5eac (Updated)
         ("fig5", lambda: figure_beat_detection(df, output_dir)),
         ("fig6", lambda: figure_hr_agreement(df, output_dir)),
         ("fig7", lambda: figure_beat_ibi(cache, output_dir)),

@@ -18,6 +18,13 @@ Usage::
     python run_all_participants.py --force                  # re-run all
     python run_all_participants.py --jobs 4                 # process four at a time
     python run_all_participants.py --data-root /path/to/Dataset
+
+Detector priority (evaluation mode, written to the ``evaluation`` column):
+
+- default: the table stored in ``config.yaml`` (``frozen``)
+- ``--loso SCORES``: per participant, re-derived from the other participants (``loso``)
+- ``--priority-from SCORES``: derived once from the participants in SCORES, e.g. the
+  development-split scores of ``run_method_selection.py`` (``devfixed``)
 """
 
 from __future__ import annotations
@@ -91,6 +98,7 @@ def loso_config(config: dict, method_selection_csv: str, participant: str) -> di
     """
     import copy
 
+<<<<<<< HEAD
     from run_method_selection import derive_priority
 
     scores = pd.read_csv(method_selection_csv)
@@ -100,10 +108,69 @@ def loso_config(config: dict, method_selection_csv: str, participant: str) -> di
     fold = copy.deepcopy(config)
     fold.setdefault("detection", {})["priority"] = derive_priority(
         summary, config.get("detection", {}).get("priority", {}))
+=======
+    from run_method_selection import derive_priority, summarise_scores
+
+    scores = pd.read_csv(method_selection_csv)
+    others = scores[scores["participant"] != participant]
+    fold = copy.deepcopy(config)
+    fold.setdefault("detection", {})["priority"] = derive_priority(
+        summarise_scores(others), config.get("detection", {}).get("priority", {}))
+>>>>>>> 29f5eac (Updated)
     fold["_evaluation_mode"] = "loso"
     return fold
 
 
+<<<<<<< HEAD
+=======
+RESULT_COLUMNS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src", "result_columns.txt")
+
+
+def canonical_columns(columns: Iterable[str], schema_path: str = RESULT_COLUMNS_FILE) -> list[str]:
+    """Column order of the cohort table that does not depend on the order in which workers finish.
+
+    The result rows of different windows carry different optional fields, so the column order of the
+    concatenated table follows whichever participant happens to come first. The order is therefore
+    taken from a schema file (the layout of the published ``combined_results.csv``); columns that are
+    not listed there follow in alphabetical order. Only the layout is affected, never a value.
+    """
+    columns = list(columns)
+    schema: list[str] = []
+    if os.path.exists(schema_path):
+        with open(schema_path, encoding="utf-8") as handle:
+            schema = [line.strip() for line in handle if line.strip() and not line.startswith("#")]
+    present, listed = set(columns), set(schema)
+    return [c for c in schema if c in present] + sorted(c for c in columns if c not in listed)
+
+
+def fixed_priority_config(config: dict, method_selection_csv: str, forbid: Iterable[str] = ()) -> dict:
+    """Configuration whose detector priority is derived once from a detector-score file.
+
+    The table is derived with the rule of ``run_method_selection`` (rank by mean beat F1, ties by
+    beat-IBI MAE) from *all* participants contained in *method_selection_csv*. Passing the
+    development-split scores gives a priority that no test participant has influenced; *forbid*
+    lists participants that must not occur in the score file (the test participants) and makes
+    that condition explicit instead of relying on the file name.
+
+    Raises:
+        ValueError: if the score file contains a participant listed in *forbid*.
+    """
+    import copy
+
+    from run_method_selection import derive_priority, summarise_scores
+
+    scores = pd.read_csv(method_selection_csv)
+    leaked = sorted(set(scores["participant"]) & set(forbid))
+    if leaked:
+        raise ValueError(f"{method_selection_csv} contains participants that must be held out: {', '.join(leaked)}")
+    fixed = copy.deepcopy(config)
+    fixed.setdefault("detection", {})["priority"] = derive_priority(
+        summarise_scores(scores), config.get("detection", {}).get("priority", {}))
+    fixed["_evaluation_mode"] = "devfixed"
+    return fixed
+
+
+>>>>>>> 29f5eac (Updated)
 def participant_split(participant: str, config: dict) -> str:
     """``"dev"`` / ``"test"`` membership from ``evaluation`` in the config."""
     evaluation = config.get("evaluation", {})
@@ -212,8 +279,19 @@ def main():
                         help="Leave-one-subject-out: each participant is processed with the "
                              "detector priority derived from the per-window detector scores "
                              "(run_method_selection.py --split all) of all OTHER participants")
+<<<<<<< HEAD
+=======
+    parser.add_argument("--priority-from", default=None, metavar="METHOD_SELECTION_CSV",
+                        help="Derive the detector priority once from the detector scores in this file "
+                             "(run_method_selection.py, development split) and use it for every "
+                             "participant; the file must not contain test participants")
+    parser.add_argument("--results-dir", default=None,
+                        help="Output directory (default: output.results_dir of the configuration)")
+>>>>>>> 29f5eac (Updated)
     parser.add_argument("--verbose", action="store_true", help="Enable debug logging")
     args = parser.parse_args()
+    if args.loso and args.priority_from:
+        parser.error("--loso and --priority-from are mutually exclusive")
 
     level = logging.DEBUG if args.verbose else logging.INFO
     logging.basicConfig(level=level, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -238,9 +316,19 @@ def main():
 
     logger.info("Processing %d participants: %s", len(participants), ", ".join(participants))
 
-    results_dir = config["output"]["results_dir"]
+    results_dir = args.results_dir or config["output"]["results_dir"]
     os.makedirs(results_dir, exist_ok=True)
 
+<<<<<<< HEAD
+=======
+    if args.priority_from:
+        config = fixed_priority_config(config, args.priority_from,
+                                       forbid=config.get("evaluation", {}).get("test_participants", []))
+        logger.info("Detector priority derived from %s: %s", args.priority_from,
+                    {d: {m: order[0] for m, order in states.items()}
+                     for d, states in config["detection"]["priority"].items()})
+
+>>>>>>> 29f5eac (Updated)
     tasks: list[tuple[str, str, dict]] = []
     all_dfs: list[pd.DataFrame] = []
     reused = 0
@@ -272,12 +360,22 @@ def main():
     # Aggregate
     if all_dfs:
         combined = pd.concat(all_dfs, ignore_index=True)
+<<<<<<< HEAD
         # Deterministic row order: workers finish in arbitrary order and reused
         # CSVs are appended first, so without an explicit sort a parallel or
         # partial re-run would not reproduce the byte layout of a serial run.
         sort_columns = [c for c in ("participant", "device", "activity") if c in combined.columns]
         if sort_columns:
             combined = combined.sort_values(sort_columns, kind="stable").reset_index(drop=True)
+=======
+        # Deterministic row and column order: workers finish in arbitrary order and reused
+        # CSVs are appended first, so without an explicit order a parallel or partial
+        # re-run would not reproduce the byte layout of a serial run.
+        sort_columns = [c for c in ("participant", "device", "activity") if c in combined.columns]
+        if sort_columns:
+            combined = combined.sort_values(sort_columns, kind="stable").reset_index(drop=True)
+        combined = combined[canonical_columns(combined.columns)]
+>>>>>>> 29f5eac (Updated)
         combined_path = os.path.join(results_dir, "combined_results.csv")
         combined.to_csv(combined_path, index=False)
         logger.info("Combined results: %d rows → %s", len(combined), combined_path)

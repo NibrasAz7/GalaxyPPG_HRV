@@ -1,8 +1,20 @@
 #!/usr/bin/env bash
 # Full reproducible analysis chain (all 23 participants, all 20 protocol sessions).
+<<<<<<< HEAD
 # Detector priority is frozen in config.yaml (dev split); the primary cohort run
 # uses leave-one-subject-out priorities so no participant's data influences
 # the detector chosen for it.
+=======
+#
+# Detector priority, three sources (see README, "Evaluation modes"):
+#   - leave-one-subject-out (LOSO): cohort results; the priority of each participant is
+#     derived from the other 22 participants            -> paper_results/
+#   - development-fixed: derived by program from the development participants (P02-P16)
+#     only and applied unchanged; evaluation of the held-out test participants
+#                                                       -> paper_results/devfixed/
+#   - stored table in config.yaml: ablations and external baselines. run_method_selection.py
+#     prints a warning when it differs from the development ranking.
+>>>>>>> 29f5eac (Updated)
 set -euo pipefail
 cd "$(dirname "$0")"
 PY=${PY:-.venv/bin/python}
@@ -15,6 +27,12 @@ $PY run_method_selection.py --split all --jobs "$JOBS" \
 $PY run_all_participants.py --data-root Dataset --jobs "$JOBS" --force \
     --loso paper_results/method_selection_all.csv
 $PY run_stats.py
+<<<<<<< HEAD
+=======
+$PY run_all_participants.py --data-root Dataset --jobs "$JOBS" --force \
+    --priority-from paper_results/method_selection.csv --results-dir paper_results/devfixed
+$PY run_stats.py --csv paper_results/devfixed/combined_results.csv --output-dir paper_results/devfixed/tables
+>>>>>>> 29f5eac (Updated)
 $PY run_ablation.py --jobs "$JOBS"
 $PY run_window_analysis.py --jobs "$JOBS"
 $PY run_fiducial_study.py --jobs "$JOBS"

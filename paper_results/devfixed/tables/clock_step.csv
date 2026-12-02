@@ -1,0 +1,7 @@
+device,participant,step_s,activity_before,activity_after,condition_before,condition_after,f1_before,f1_after,n_steps_over_1s,n_participants_step_over_1s,split
+E4,P24,1.0,meditation-1,screen-reading,rest,rest,100.0,99.59514170040484,0,0,all
+GalaxyWatch,P15,2.3,rest-1,mobile-typing,rest,hand_activity,17.993079584775085,25.221238938053094,1,2,all
+E4,P24,1.0,meditation-1,screen-reading,rest,rest,100.0,99.59514170040484,0,0,test
+GalaxyWatch,P20,0.7999999999999998,adaptation,baseline,adaptation,rest,98.84526558891454,99.803536345776,0,0,test
+E4,P13,0.4999999999999999,adaptation,baseline,adaptation,rest,99.71883786316776,99.8410174880763,0,0,dev
+GalaxyWatch,P15,2.3,rest-1,mobile-typing,rest,hand_activity,17.993079584775085,25.221238938053094,1,2,dev

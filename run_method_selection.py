@@ -77,6 +77,36 @@ def analyse_participant(task: tuple[str, str, dict]) -> list[dict]:
     return rows
 
 
+<<<<<<< HEAD
+=======
+def summarise_scores(scores: pd.DataFrame) -> pd.DataFrame:
+    """Per device x motion state x detector: mean beat F1 and median beat-IBI MAE (unrounded).
+
+    This is the summary from which :func:`derive_priority` ranks the detectors. It is shared by the
+    fixed (development) and the leave-one-subject-out derivations so that both use the same rule.
+    """
+    return scores.groupby(["device", "motion_level", "method"], observed=True).agg(
+        n=("f1", "size"), f1=("f1", "mean"), beat_ibi_mae_ms=("beat_ibi_mae_ms", "median")).reset_index()
+
+
+def priority_differences(derived: dict, configured: dict, devices: tuple[str, ...] = ("E4", "GalaxyWatch")) -> list[dict]:
+    """Device x motion cells in which a derived priority table and the configured one differ.
+
+    Returns one record per differing cell with both orders and a flag telling whether the
+    first-ranked detector (the one used whenever it returns enough beats) differs.
+    """
+    rows = []
+    for device in devices:
+        for motion in ("low", "moderate", "severe"):
+            a = list(derived.get(device, {}).get(motion, []))
+            b = list(configured.get(device, {}).get(motion, []))
+            if a != b:
+                rows.append({"device": device, "motion_level": motion, "derived": a, "configured": b,
+                             "first_differs": a[:1] != b[:1]})
+    return rows
+
+
+>>>>>>> 29f5eac (Updated)
 def derive_priority(summary: pd.DataFrame, current: dict) -> dict:
     """Rank detectors per device x motion by F1 (ties: lower beat-IBI MAE)."""
     table = {device: dict(states) for device, states in current.items()}
@@ -128,9 +158,23 @@ def main() -> None:
     os.makedirs(os.path.dirname(args.summary), exist_ok=True)
     summary.to_csv(args.summary, index=False)
     print(summary.to_string(index=False))
+<<<<<<< HEAD
     priority = derive_priority(summary, config.get("detection", {}).get("priority", {}))
     print("\nDerived detection.priority (" + args.split + "):")
     print(yaml.safe_dump({"priority": priority}, default_flow_style=None, sort_keys=False))
+=======
+    # Rank from the unrounded scores (the printed summary is rounded to two decimals, which can hide
+    # or create ties between detectors that are close).
+    configured = config.get("detection", {}).get("priority", {})
+    priority = derive_priority(summarise_scores(frame), configured)
+    print("\nDerived detection.priority (" + args.split + "):")
+    print(yaml.safe_dump({"priority": priority}, default_flow_style=None, sort_keys=False))
+    for cell in priority_differences(priority, configured):
+        logger.warning("detection.priority in %s differs from the ranking of the '%s' scores for %s/%s: "
+                       "configured %s, derived %s%s", args.config, args.split, cell["device"],
+                       cell["motion_level"], cell["configured"], cell["derived"],
+                       " (first-ranked detector differs)" if cell["first_differs"] else "")
+>>>>>>> 29f5eac (Updated)
 
 
 if __name__ == "__main__":

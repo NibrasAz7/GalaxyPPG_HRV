@@ -44,8 +44,6 @@ from analysis.common import (
     ppg_only,
     qc_passed,
 )
-<<<<<<< HEAD
-=======
 from analysis.revision import (
     clock_step_table,
     hrv_level_table,
@@ -54,7 +52,6 @@ from analysis.revision import (
     window_agreement_table,
     yield_table,
 )
->>>>>>> 29f5eac (Updated)
 
 logger = logging.getLogger(__name__)
 
@@ -525,15 +522,12 @@ def build_tables(csv_path: str, output_dir: str, bounds: dict | None = None) -> 
         "reference_validity": reference_validity_table,
         "clock_sync": clock_sync_table,
         "timing_jitter": timing_jitter_table,
-<<<<<<< HEAD
-=======
         "yield": yield_table,
         "window_agreement": window_agreement_table,
         "sync_support": sync_support_table,
         "clock_step": clock_step_table,
         "vendor_hr": vendor_hr_table,
         "hrv_level": hrv_level_table,
->>>>>>> 29f5eac (Updated)
     }
     os.makedirs(output_dir, exist_ok=True)
     tables: dict[str, pd.DataFrame] = {}

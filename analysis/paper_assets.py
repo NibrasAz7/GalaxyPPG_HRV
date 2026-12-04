@@ -593,13 +593,9 @@ def table_sessions(out: str, df: pd.DataFrame) -> None:
     for a in order:
         g = e4[e4["activity"] == a]
         cond = ACTIVITY_CONDITION[a]
-<<<<<<< HEAD
-        rows.append([label[a], COND_LABEL[cond], str(len(g)), f"{g['duration_sec'].median():.0f}"])
-=======
         # the adaptation period is processed like every session but belongs to none of the six reporting conditions
         rows.append([label[a], COND_LABEL[cond] if cond != "adaptation" else "--", str(len(g)),
                      f"{g['duration_sec'].median():.0f}"])
->>>>>>> 29f5eac (Updated)
     write_table(out, "llrr", ["Protocol session", "Reporting condition", "Windows", "Median duration (s)"], rows)
 
 
@@ -616,14 +612,10 @@ def qc_hr_error(df: pd.DataFrame, dev: str, cond: str, split: str = "all") -> tu
 
 
 def table_hr(out: str, tables: dict, df: pd.DataFrame, split: str = "all") -> None:
-<<<<<<< HEAD
-    hr = tables["hr_agreement"].query("split == @split")
-=======
     """Heart-rate agreement. The two device columns are the heart rate from the device's own inter-beat
     intervals (median interval of the window, as for the pipeline) and the mean of its 1-Hz heart-rate output."""
     hr = tables["hr_agreement"].query("split == @split")
     vendor = tables["vendor_hr"].query("split == @split").set_index(["device", "condition"])
->>>>>>> 29f5eac (Updated)
     rows = []
     for dev in DEV:
         for cond in COND_ORDER:
@@ -635,23 +627,11 @@ def table_hr(out: str, tables: dict, df: pd.DataFrame, split: str = "all") -> No
             rows.append([DEV_LABEL[dev] if cond == COND_ORDER[0] else "", COND_LABEL[cond], str(int(r["n"])),
                          f"{num(r['mae_bpm'])} {ci(r['mae_bpm_ci_low'], r['mae_bpm_ci_high'])}",
                          num(r["bias_bpm"], 2, True), f"{num(r['loa_low_bpm'], 1)} to {num(r['loa_high_bpm'], 1)}",
-<<<<<<< HEAD
-                         num(r["within_5bpm_pct"], 0), num(r["icc_a1"], 3), num(r["vendor_mae_bpm"]),
-                         f"{num(qc)} ({nqc})" if nqc >= 3 else "--"])
-    write_table(out, "llrcrcrrrr",
-                ["Device", "Condition", "$n$", "MAE [95\\% CI]", "Bias", "95\\% LoA", "$\\leq$5 bpm", "ICC(A,1)",
-                 "Vendor MAE", "QC MAE ($n$)"], rows, midrules=[len(rows) // 2],
-                header2=["", "", "", "(bpm)", "(bpm)", "(bpm)", "(\\%)", "", "(bpm)", "(bpm)"], colsep_pt=4)
-
-
-def table_beats(out: str, df: pd.DataFrame, split: str = "all") -> None:
-    ppg = df[df["device"].isin(DEV)]
-=======
                          num(r["within_5bpm_pct"], 0), num(r["icc_a1"], 3),
                          num(vendor.loc[(dev, cond), "vendor_ibi_mae"]), num(vendor.loc[(dev, cond), "vendor_hr_mae"]),
                          f"{num(qc)} ({nqc})" if nqc >= 3 else "--"])
     write_table(out, "llrcrcrrrrr",
-                ["Device", "Condition", "$n$", "MAE [95\\% CI]", "Bias", "95\\% LoA", "$\\leq$5 bpm", "ICC(A,1)",
+                ["Device", "Condition", "$n$", "MAE [95\\% CI]", "Bias", "95\\% LoA", "$\\pm$5 bpm", "ICC(A,1)",
                  "Device IBI", "Device HR", "QC MAE ($n$)"], rows, midrules=[len(rows) // 2],
                 header2=["", "", "", "(bpm)", "(bpm)", "(bpm)", "(\\%)", "", "MAE (bpm)", "MAE (bpm)", "(bpm)"],
                 colsep_pt=4)
@@ -662,7 +642,6 @@ def table_beats(out: str, df: pd.DataFrame, split: str = "all", yields: pd.DataF
     ppg = df[df["device"].isin(DEV)]
     if yields is not None:
         yields = yields.query("split == @split").set_index(["device", "condition"])
->>>>>>> 29f5eac (Updated)
     if split != "all":
         ppg = ppg[ppg["split"] == split]
     rows = []
@@ -672,41 +651,27 @@ def table_beats(out: str, df: pd.DataFrame, split: str = "all", yields: pd.DataF
             if g.empty:
                 continue
             acc = g["n_segments"].fillna(0) > 0
-<<<<<<< HEAD
-=======
             yield_text = num(100 * acc.mean(), 0)
             if yields is not None and acc.any():
                 y = yields.loc[(dev, cond)]
                 yield_text += f" [{num(y['yield_ci_low'], 0)}, {num(y['yield_ci_high'], 0)}]"
->>>>>>> 29f5eac (Updated)
             rows.append([DEV_LABEL[dev] if cond == COND_ORDER[0] else "", COND_LABEL[cond], str(len(g)),
                          f"{num(g['f1_vs_ecg'].median(), 1)} ({num(g['f1_vs_ecg'].quantile(.25), 0)}--{num(g['f1_vs_ecg'].quantile(.75), 0)})",
                          num(g["recall_chance_vs_ecg"].median(), 1),
                          num(g["timing_sd_ms_vs_ecg"].median(), 1), num(g["beat_ibi_mae_vs_ecg"].median(), 1),
                          num(100 * g["vendor_ibi_coverage_pct"].fillna(0).mean() / 100, 0),
-<<<<<<< HEAD
-                         num(100 * acc.mean(), 0), str(int(acc.sum()))])
-    write_table(out, "llrcrrrrrr",
-                ["Device", "Condition", "$n$", "Beat F1 (IQR)", "Chance", "Timing SD", "IBI MAE", "Vendor cov.",
-                 "HRV yield", "HRV"], rows, midrules=[len(rows) // 2],
-=======
                          yield_text, str(int(acc.sum()))])
     write_table(out, "llrcrrrrcr",
                 ["Device", "Condition", "$n$", "Beat F1 (IQR)", "Chance", "Timing SD", "IBI MAE", "Vendor cov.",
                  "HRV yield" + ("" if yields is None else " [95\\% CI]"), "HRV"], rows, midrules=[len(rows) // 2],
->>>>>>> 29f5eac (Updated)
                 header2=["", "", "", "(\\%)", "(\\%)", "(ms)", "(ms)", "(\\%)", "(\\%)", "windows"], colsep_pt=4)
 
 
 def table_hrv_rest(out: str, tables: dict) -> None:
-<<<<<<< HEAD
-    hrv = tables["hrv_agreement"]
-=======
     """HRV agreement at seated rest: mean ratio with equivalence test, limits of agreement of single windows,
     the share of single windows inside the equivalence bound and the mean ratio on the test participants."""
     hrv = tables["hrv_agreement"]
     within = tables["window_agreement"].query("split == 'all' and condition == 'rest'").set_index(["device", "metric"])
->>>>>>> 29f5eac (Updated)
     metrics = [("sdnn", "SDNN"), ("rmssd", "RMSSD"), ("sd1", "SD1"), ("sd2", "SD2"), ("hf_power", "HF power"),
                ("lf_power", "LF power"), ("lf_hf_ratio", "LF/HF")]
     bound = {"sdnn": "10", "rmssd": "10", "sd1": "10", "sd2": "10", "hf_power": "20", "lf_power": "20", "lf_hf_ratio": "20"}
@@ -719,19 +684,6 @@ def table_hrv_rest(out: str, tables: dict) -> None:
             if a.empty:
                 continue
             a = a.iloc[0]
-<<<<<<< HEAD
-            tr = num(t.iloc[0]["ratio"]) if not t.empty and t.iloc[0]["n"] >= 5 else "--"
-            rows.append([DEV_LABEL[dev] if key == "sdnn" else "", label, str(int(a["n"])),
-                         f"{num(a['ppg_median'], 1)} / {num(a['ecg_median'], 1)}",
-                         f"{num(a['ratio'])} {ci(a['ratio_ci90_low'], a['ratio_ci90_high'])}",
-                         f"{num(a['ratio_loa_low'])}--{num(a['ratio_loa_high'])}", tr,
-                         f"{num(a['icc_a1'], 2)} {ci(a['icc_ci_low'], a['icc_ci_high'])}",
-                         ("yes" if a["equivalent"] else "no") + f" ($\\pm${bound[key]}\\%)"])
-    write_table(out, "llrcccccc",
-                ["Device", "Index", "$n$", "Median", "GM ratio", "95\\% LoA", "Ratio,", "ICC(A,1)", "Equivalent"],
-                rows, midrules=[len(rows) // 2],
-                header2=["", "", "", "PPG / ECG", "[90\\% CI]", "of ratio", "test split", "[95\\% CI]", ""],
-=======
             test_ratio = num(t.iloc[0]["ratio"]) if not t.empty and t.iloc[0]["n"] >= 5 else "--"
             w = within.loc[(dev, key)]
             if int(w["n"]) != int(a["n"]):
@@ -749,7 +701,6 @@ def table_hrv_rest(out: str, tables: dict) -> None:
                 rows, midrules=[len(rows) // 2],
                 header2=["", "", "", "PPG / ECG", "[90\\% CI]", "of ratio", "bound (\\%) [95\\% CI]", "test split",
                          "[95\\% CI]", "equivalent"],
->>>>>>> 29f5eac (Updated)
                 colsep_pt=4)
 
 
@@ -830,7 +781,7 @@ def table_baselines_rmssd(out: str, results_dir: str) -> None:
     write_table(out, "llrrrrr",
                 ["Device", "Method", "$n$", "\\multicolumn{2}{c}{Raw beats}",
                  "\\multicolumn{2}{c}{After artifact correction}"], rows, midrules=[len(rows) // 2],
-                header2=["", "", "", "RMSSD ratio", "$\\leq$10\\% (\\%)", "RMSSD ratio", "$\\leq$10\\% (\\%)"],
+                header2=["", "", "", "RMSSD ratio", "$\\pm$10\\% (\\%)", "RMSSD ratio", "$\\pm$10\\% (\\%)"],
                 cmidrules="\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}")
 
 
@@ -935,13 +886,6 @@ def table_params(out: str, df: pd.DataFrame, config: dict) -> None:
     write_table(out, "lccc", ["Parameter", "Empatica E4", "Galaxy Watch 5", "Polar H10"], rows)
 
 
-<<<<<<< HEAD
-def copy_figures(fig_dir: str, paper_fig: str) -> None:
-    os.makedirs(paper_fig, exist_ok=True)
-    for name in sorted(os.listdir(fig_dir)):
-        if name.endswith((".eps", ".png")) and name.startswith("fig"):
-            shutil.copy2(os.path.join(fig_dir, name), os.path.join(paper_fig, name))
-=======
 def _figure_content(path: str) -> bytes:
     """File content without the creation-date comment that the EPS backend writes on every run."""
     with open(path, "rb") as handle:
@@ -969,7 +913,6 @@ def copy_figures(fig_dir: str, paper_fig: str) -> list[str]:
         shutil.copy2(source, target)
         written.append(name)
     return written
->>>>>>> 29f5eac (Updated)
 
 
 def package_version(package: str | None) -> str:
@@ -1021,13 +964,10 @@ def main() -> None:
     beat_ibi_macros(macros, cache)
     timing_error_macros(macros, cache, df)
     study_macros(macros, args.results_dir)
-<<<<<<< HEAD
-=======
     # Numbers and tables added in the first revision (new macros only; also writes tab_consistency.tex and
     # tab_test_devfixed.tex from the run whose detector priority is derived on the development participants).
     from analysis.paper_assets_r1 import revision_assets
     revision_assets(macros, df, tables, cache, args.results_dir, out, load_config(os.path.join(args.config)))
->>>>>>> 29f5eac (Updated)
     macros.add("TestCount", count_tests(), digits=None)
     for name, package in (("Python", None), ("Numpy", "numpy"), ("Scipy", "scipy"), ("Pandas", "pandas"),
                           ("Neurokit", "neurokit2"), ("Heartpy", "heartpy")):
@@ -1037,20 +977,12 @@ def main() -> None:
     table_sessions(os.path.join(out, "tab_sessions.tex"), df)
     table_params(os.path.join(out, "tab_params.tex"), df, load_config(os.path.join(args.config)))
     table_hr(os.path.join(out, "tab_hr.tex"), tables, df)
-<<<<<<< HEAD
-    table_beats(os.path.join(out, "tab_beats.tex"), df)
-=======
     table_beats(os.path.join(out, "tab_beats.tex"), df, yields=tables["yield"])
->>>>>>> 29f5eac (Updated)
     table_hrv_rest(os.path.join(out, "tab_hrv_rest.tex"), tables)
     table_hrv_conditions(os.path.join(out, "tab_hrv_conditions.tex"), tables)
     table_baselines(os.path.join(out, "tab_baselines.tex"), args.results_dir)
     table_baselines_rmssd(os.path.join(out, "tab_baselines_rmssd.tex"), args.results_dir)
     table_ablation(os.path.join(out, "tab_ablation.tex"), args.results_dir)
-<<<<<<< HEAD
-    table_consistency(os.path.join(out, "tab_consistency.tex"), df, tables)
-=======
->>>>>>> 29f5eac (Updated)
     copy_figures(args.fig_dir, os.path.join(args.paper_dir, "fig"))
     print(f"{len(macros.items)} macros written to {out}")
 

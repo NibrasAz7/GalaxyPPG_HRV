@@ -67,6 +67,7 @@ def sync_macros(m: _New, tables: dict, cache: dict, df: pd.DataFrame) -> None:
 
     s = _all(tables["sync_support"]).set_index(["device", "condition"])
     m.add("SyncResolution", 1.0 / ENVELOPE_HZ, 1)
+    m.add("SyncResolutionMs", 1000.0 / ENVELOPE_HZ, 0)
     drift = delay_drift_summary(cache, df).set_index("device")
     borrowing = offset_borrowing_summary(cache, df[df["device"].isin(DEV)]).set_index("device")
     m.add("BorrowFarMinutes", borrowing["far_min"].iloc[0], 0)
@@ -99,6 +100,10 @@ def sync_macros(m: _New, tables: dict, cache: dict, df: pd.DataFrame) -> None:
         m.add(f"{c}DriftPositive", int(g["n_positive"]), None)
         # minutes until the delay would leave the search range of the delay estimate (see delay_drift_summary)
         m.add(f"{c}DriftLimitMinutes", g["minutes_to_limit_median"], 0)
+        # why the limit is reached that early: the delay is not centred in the search range
+        m.add(f"{c}DriftDelay", g["delay_median_ms"], 0, signed=True)
+        m.add(f"{c}DriftMargin", g["margin_median_ms"], 0)
+        m.add(f"{c}DriftCentredHours", g["hours_to_limit_centred"], 0)
         b = borrowing.loc[dev]
         m.add(f"{c}BorrowMaxMinutes", b["distance_max_min"], 0)
         m.add(f"{c}BorrowFar", int(b["n_far"]), None)
@@ -204,6 +209,30 @@ def evaluation_macros(m: _New, df: pd.DataFrame, devfixed: pd.DataFrame, results
     m.add("LosoFoldsSame", int(same), None)
 
 
+def motion_class_macros(m: _New, df: pd.DataFrame, devfixed: pd.DataFrame) -> None:
+    """Link between the motion class of the priority table and the activities, for the Galaxy Watch.
+
+    The manuscript states that the moderate-motion class of the watch consists of walking windows only, that
+    jogging and running are classified as severe, and that these moderate-motion windows are exactly the
+    windows in which the two evaluation modes differ. Each statement is checked here, so that the text
+    cannot silently become wrong when the data or the thresholds change.
+    """
+    watch = df[df["device"] == "GalaxyWatch"]
+    activity, motion = watch["activity"].astype(str), watch["motion_level"].astype(str)
+    moderate = watch[motion == "moderate"]
+    if not (moderate["activity"].astype(str) == "walking").all():
+        raise ValueError("moderate-motion windows of the Galaxy Watch are not all walking windows")
+    if not (motion[activity.isin(["jogging", "running"])] == "severe").all():
+        raise ValueError("jogging/running windows of the Galaxy Watch are not all classified as severe")
+    keys = ["participant", "device", "activity"]
+    differing = compare_runs(df[df["device"].isin(DEV)], devfixed[devfixed["device"].isin(DEV)])
+    if set(map(tuple, differing[keys].astype(str).to_numpy())) != set(map(tuple, moderate[keys].astype(str).to_numpy())):
+        raise ValueError("windows that differ between the evaluation modes are not the moderate-motion windows "
+                         "of the Galaxy Watch")
+    m.add("GModerateWindows", int(len(moderate)), None)
+    m.add("GWalkingWindows", int((activity == "walking").sum()), None)
+
+
 def table_test_devfixed(out: str, devfixed: pd.DataFrame, tables: dict) -> None:
     """Test participants with the detector priority derived on the development participants only."""
     ppg = devfixed[devfixed["device"].isin(DEV) & (devfixed["split"] == "test")]
@@ -245,5 +274,6 @@ def revision_assets(macros: Macros, df: pd.DataFrame, tables: dict, cache: dict,
     dtables = {n[:-4]: pd.read_csv(os.path.join(devfixed_dir, "tables", n))
                for n in os.listdir(os.path.join(devfixed_dir, "tables")) if n.endswith(".csv")}
     evaluation_macros(m, df, devfixed, results_dir, config)
+    motion_class_macros(m, df, devfixed)
     table_consistency(os.path.join(out, "tab_consistency.tex"), devfixed, dtables)
     table_test_devfixed(os.path.join(out, "tab_test_devfixed.tex"), devfixed, dtables)

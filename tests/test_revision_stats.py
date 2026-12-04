@@ -279,3 +279,79 @@ def test_offset_borrowing_summary_measures_distance_and_longest_stretch():
     assert row.f1_far_median == pytest.approx(90.5)
     assert row.delay_dev_far_max == pytest.approx(40.0)            # 600 against the participant median of 640
     assert row.longest_stretch_max_min == pytest.approx((2 * 180.0 + 119.0) / 60.0)
+
+
+def test_drift_summary_reports_delay_margin_and_time_for_a_centred_delay():
+    from analysis.timing_error import delay_drift_summary
+
+    rng = np.random.default_rng(5)
+    cache, rows = {}, []
+    for p in range(5):
+        windows = {}
+        for a in range(3):
+            ecg = np.cumsum(rng.normal(0.9, 0.04, 240))
+            # delay +680 ms that grows by 5 ms per minute: 320 ms below the +1 s limit
+            detected = ecg + 0.68 + 5.0 / 60000.0 * (ecg - ecg.mean()) + rng.normal(0, 0.003, len(ecg))
+            windows[("E4", f"a{a}")] = {"detected_s": detected, "ecg_s": ecg, "lag_s": 0.68}
+            rows.append({"participant": f"P{p:02d}", "device": "E4", "activity": f"a{a}", "condition": "rest", "lag_ms": 680.0})
+        cache[f"P{p:02d}"] = {"windows": windows}
+    row = delay_drift_summary(cache, pd.DataFrame(rows)).iloc[0]
+    assert row.delay_median_ms == pytest.approx(680.0)
+    assert row.margin_median_ms == pytest.approx(320.0)
+    assert row.minutes_to_limit_median == pytest.approx(320.0 / 5.0, rel=0.08)          # about one hour
+    assert row.hours_to_limit_centred == pytest.approx(1000.0 / 5.0 / 60.0, rel=0.08)   # about three hours
+    # the two times differ only by the ratio of the margin to the half-range
+    assert row.minutes_to_limit_median / (60.0 * row.hours_to_limit_centred) == pytest.approx(0.32, rel=0.08)
+
+
+def _mode_frames():
+    """Two cohort runs that differ in the detector of the moderate-motion windows of the Galaxy Watch."""
+    rows = []
+    for participant, walking_class in (("P02", "moderate"), ("P03", "moderate"), ("P04", "low")):
+        for device in ("E4", "GalaxyWatch"):
+            for activity, motion in (("walking", walking_class), ("jogging", "severe"), ("running", "severe"),
+                                     ("baseline", "low")):
+                rows.append({"participant": participant, "device": device, "activity": activity,
+                             "motion_level": motion if device == "GalaxyWatch" else "low",
+                             "method_used": "scipy", "f1_vs_ecg": 50.0})
+    loso = pd.DataFrame(rows)
+    fixed = loso.copy()
+    moderate = (fixed["device"] == "GalaxyWatch") & (fixed["motion_level"] == "moderate")
+    fixed.loc[moderate, "method_used"] = "neurokit2"
+    return loso, fixed
+
+
+def test_motion_class_numbers_link_the_tied_cell_to_the_walking_windows():
+    from analysis.paper_assets import Macros
+    from analysis.paper_assets_r1 import _New, motion_class_macros
+
+    loso, fixed = _mode_frames()
+    macros = Macros()
+    motion_class_macros(_New(macros), loso, fixed)
+    assert macros.items["numGModerateWindows"] == "2"       # the two windows that differ between the modes
+    assert macros.items["numGWalkingWindows"] == "3"        # one walking window is classified as low motion
+
+
+def test_motion_class_numbers_refuse_data_that_contradict_the_text():
+    from analysis.paper_assets import Macros
+    from analysis.paper_assets_r1 import _New, motion_class_macros
+
+    loso, fixed = _mode_frames()
+    # a moderate-motion window that is not a walking window
+    wrong = loso.copy()
+    wrong.loc[(wrong["device"] == "GalaxyWatch") & (wrong["activity"] == "baseline") & (wrong["participant"] == "P02"),
+              "motion_level"] = "moderate"
+    with pytest.raises(ValueError, match="not all walking"):
+        motion_class_macros(_New(Macros()), wrong, fixed)
+    # a jogging window that is not classified as severe
+    wrong = loso.copy()
+    wrong.loc[(wrong["device"] == "GalaxyWatch") & (wrong["activity"] == "jogging") & (wrong["participant"] == "P04"),
+              "motion_level"] = "low"
+    with pytest.raises(ValueError, match="severe"):
+        motion_class_macros(_New(Macros()), wrong, fixed)
+    # the modes differ in a window outside the moderate-motion class
+    other = fixed.copy()
+    other.loc[(other["device"] == "E4") & (other["activity"] == "baseline") & (other["participant"] == "P03"),
+              "method_used"] = "slope"
+    with pytest.raises(ValueError, match="differ between the evaluation modes"):
+        motion_class_macros(_New(Macros()), loso, other)

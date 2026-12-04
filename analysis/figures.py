@@ -246,91 +246,6 @@ def load_beat_cache(data_root: str, config_path: str, cache_path: str, jobs: int
 # ---------------------------------------------------------------------------
 
 def figure_pipeline(output_dir: str) -> None:
-<<<<<<< HEAD
-    from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
-
-    fig, ax = plt.subplots(figsize=(5.46, 5.6))
-    ax.set_xlim(0, 100)
-    ax.set_ylim(0, 88)
-    ax.axis("off")
-    ax.grid(False)
-    fig.subplots_adjust(left=0.005, right=0.995, top=0.995, bottom=0.005)
-
-    def rbox(x, y, w, h, fc, ec, lw=1.2, **kw):
-        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.0,rounding_size=1.0", fc=fc, ec=ec,
-                                    lw=lw, **kw))
-
-    def arrow(x0, y0, x1, y1, lw=1.1):
-        ax.add_patch(FancyArrowPatch((x0, y0), (x1, y1), arrowstyle="-|>", mutation_scale=9, lw=lw,
-                                     color="#444444", shrinkA=0, shrinkB=0))
-
-    # --- sensors -------------------------------------------------------------------
-    sensors = [("Polar H10 (ground truth)", "ECG 130 Hz | ACC 200 Hz", "#000000"),
-               ("Empatica E4", "BVP 64 Hz | ACC 32 Hz", C["E4"]),
-               ("Galaxy Watch 5", "PPG 25 Hz | ACC 25 Hz", C["GalaxyWatch"])]
-    sw = 31.3
-    sx = [1.0 + i * 33.35 for i in range(3)]
-    for x, (name, rate, color) in zip(sx, sensors, strict=False):
-        rbox(x, 79.5, sw, 8.0, color, color)
-        ax.text(x + sw / 2, 84.5, name, ha="center", va="center", fontsize=7.8, fontweight="bold", color="white")
-        ax.text(x + sw / 2, 81.6, rate, ha="center", va="center", fontsize=6.8, color="white")
-        ax.plot([x + sw / 2, x + sw / 2], [76.8, 79.5], color="#444444", lw=1.1)
-    ax.plot([sx[0] + sw / 2, sx[2] + sw / 2], [76.8, 76.8], color="#444444", lw=1.1)
-    arrow(50, 76.8, 50, 74.0)
-
-    # --- six stages (two rows of three) ------------------------------------------------
-    stages = [
-        ("1  Time base", ["fitted sample clock", "(true rate, gaps kept)", "clock sync from accelerometer",
-                          "activity: session, then", "per window"], "#355C7D"),
-        ("2  Preparation", ["fixed device polarity", "missing-sample / gain repair", "motion class from ACC",
-                            "adaptive noise cancel. (E4)", "zero-phase band-pass filter"], "#6C5B7B"),
-        ("3  Detection", ["NeuroKit2, SciPy,", "slope-sum, template", "consensus ensemble",
-                          "priority: device x motion", "(leave-one-subject-out)"], "#C06C84"),
-        ("4  Beat timing + QC", ["onset anchor, tangent foot", "on a wide-band signal",
-                                 "template quality per beat", "Lipponen-Tarvainen fix",
-                                 "signal-based beat recovery"], "#E0626E"),
-        ("5  HRV", ["gap-aware segments", "burden, jitter, quality", "and cadence-lock gates",
-                    "time, Poincare, SampEn,", "spectral (64 s Welch)"], "#D9822B"),
-        ("6  Validation", ["per-window delay estimate", "1:1 matching +-100 ms",
-                           "chance-level surrogate", "beat-to-beat IBI error",
-                           "ECG HRV over same spans"], "#2A9D8F"),
-    ]
-    w, h = 31.3, 22.0
-    ys = [51.0, 25.0]
-    pos = []
-    for i in range(6):
-        pos.append((sx[i % 3], ys[i // 3]))
-    for (x, y0), (title, lines, color) in zip(pos, stages, strict=False):
-        rbox(x, y0, w, h, "white", color, lw=1.5)
-        rbox(x, y0 + h - 5.0, w, 5.0, color, color, lw=1.5)
-        ax.text(x + w / 2, y0 + h - 2.5, title, ha="center", va="center", fontsize=7.6, fontweight="bold",
-                color="white")
-        for j, line in enumerate(lines):
-            ax.text(x + w / 2, y0 + h - 8.2 - j * 3.1, line, ha="center", va="center", fontsize=6.8)
-    for i in (0, 1):
-        arrow(pos[i][0] + w + 0.1, ys[0] + h / 2 - 2.5, pos[i + 1][0] - 0.1, ys[0] + h / 2 - 2.5)
-    for i in (3, 4):
-        arrow(pos[i][0] + w + 0.1, ys[1] + h / 2 - 2.5, pos[i + 1][0] - 0.1, ys[1] + h / 2 - 2.5)
-    # elbow from stage 3 (end of row 1) back to stage 4 (start of row 2)
-    c3, c4 = pos[2][0] + w / 2, pos[3][0] + w / 2
-    ax.plot([c3, c3], [ys[0], 48.5], color="#444444", lw=1.1)
-    ax.plot([c3, c4], [48.5, 48.5], color="#444444", lw=1.1)
-    arrow(c4, 48.5, c4, ys[1] + h + 0.1)
-
-    # --- outputs / design ------------------------------------------------------------
-    arrow(pos[5][0] + w / 2, ys[1] - 0.1, pos[5][0] + w / 2, 18.2)
-    rbox(1.0, 0.8, 58.0, 17.0, "#F4F4F4", "#999999", lw=1.0)
-    ax.text(2.4, 14.6, "Outputs per activity window", fontsize=7.8, fontweight="bold")
-    for j, line in enumerate(["HR; beat F1, timing SD, beat-to-beat IBI error;",
-                              "accepted HRV segments (yield); RMSSD, SDNN, SD1/SD2,",
-                              "SampEn, LF, HF, with ECG values over identical spans"]):
-        ax.text(2.4, 10.4 - j * 3.4, line, fontsize=6.8)
-    rbox(61.0, 0.8, 38.0, 17.0, "#F4F4F4", "#999999", lw=1.0)
-    ax.text(62.4, 14.6, "Evaluation design", fontsize=7.8, fontweight="bold")
-    for j, line in enumerate(["decisions on dev P02-P16;", "untouched test P17-P24;",
-                              "primary run: leave-one-subject-out"]):
-        ax.text(62.4, 10.4 - j * 3.4, line, fontsize=6.8)
-=======
     """Overview in two lanes: (A) the pipeline that runs on one wrist device alone and (B) the validation
     against the ECG, which needs the chest strap and is used for evaluation only."""
     from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
@@ -437,7 +352,6 @@ def figure_pipeline(output_dir: str) -> None:
     link(45.0, "beat times")
     link(11.5, "segments,\nHRV indices")
     link(54.0, "during\ndevelopment:\ndetector\npriority,\nthresholds", dashed=True, reverse=True)
->>>>>>> 29f5eac (Updated)
     save_figure(fig, output_dir, "fig01_pipeline")
 
 
@@ -728,30 +642,6 @@ def figure_matching_tolerance(cache: dict, output_dir: str) -> None:
 # Figure 4 - cohort flow / yield
 # ---------------------------------------------------------------------------
 
-<<<<<<< HEAD
-def figure_cohort_flow(flow: pd.DataFrame, output_dir: str) -> None:
-    flow = flow[flow["split"] == "all"]
-    fig, axes = plt.subplots(1, 2, figsize=(5.46, 3.3), sharey=True)
-    for ax, device, letter in zip(axes, PPG_DEVICES, "ab", strict=False):
-        order = [*COND, "adaptation"]
-        g = flow[flow["device"] == device].set_index("condition").reindex(order)
-        x = np.arange(len(order))
-        total = g["n_windows"].to_numpy(float)
-        accepted = g["n_hrv_paired_with_ecg"].to_numpy(float)
-        ax.bar(x, total, color="#DDDDDD", label="activity windows")
-        ax.bar(x, g["n_reference_valid"], color="#BBBBBB", width=0.6, label="valid ECG reference")
-        ax.bar(x, accepted, color=C[device], width=0.6, label="HRV accepted & paired")
-        for xi, a, t in zip(x, accepted, total, strict=False):
-            ax.text(xi, max(a, 0) + 0.4, f"{100*a/t:.0f}%", ha="center", fontsize=7)
-        _cond_ticks(ax, x, order)
-        ax.set_title(DEVICE_LABELS[device])
-        _panel(ax, letter)
-    axes[0].set_ylabel("Activity windows (23 participants)")
-    handles, _ = axes[0].get_legend_handles_labels()
-    handles[-1] = Patch(color="#555555", label="HRV accepted & paired with ECG")
-    fig.legend(handles=handles, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.06))
-    fig.tight_layout()
-=======
 def figure_cohort_flow(yields: pd.DataFrame, df: pd.DataFrame, output_dir: str) -> None:
     """HRV yield by condition: share of windows with an accepted segment, with its participant-level
     95 % confidence interval (``analysis.revision.yield_table``) and the yield of every participant."""
@@ -789,7 +679,6 @@ def figure_cohort_flow(yields: pd.DataFrame, df: pd.DataFrame, output_dir: str) 
                Line2D([], [], marker="D", ls="", color="#555555", ms=3.5, label="participant (test)")]
     fig.tight_layout(rect=(0, 0, 1, 0.9))
     fig.legend(handles=handles, loc="upper center", ncol=2, fontsize=6.3, bbox_to_anchor=(0.5, 1.0))
->>>>>>> 29f5eac (Updated)
     save_figure(fig, output_dir, "fig06_cohort_flow")
 
 
@@ -820,7 +709,7 @@ def figure_beat_detection(df: pd.DataFrame, output_dir: str) -> None:
         ax.set_ylim(-2, 104)
         ax.set_title(DEVICE_LABELS[device])
         _panel(ax, letter)
-    axes[0].set_ylabel("Beat-level F1 vs ECG (%, +-100 ms)")
+    axes[0].set_ylabel("Beat-level F1 vs ECG (%, \u00b1100 ms)")
     handles = axes[1].get_legend_handles_labels()[0] + [
         Line2D([], [], marker="o", ls="", color="grey", label="dev participant"),
         Line2D([], [], marker="D", ls="", color="grey", label="test participant")]
@@ -1154,7 +1043,7 @@ def figure_baselines(frame: pd.DataFrame, output_dir: str) -> None:
         ax.set_title(f"{DEVICE_LABELS[device]} - RMSSD in seated rest")
         _panel(ax, "cd"[col])
     handles, labels = axes[0, 1].get_legend_handles_labels()
-    fig.text(0.5, -0.005, "Baselines after the same Lipponen-Tarvainen correction; shaded band: +-10 %.",
+    fig.text(0.5, -0.005, "Baselines after the same Lipponen-Tarvainen correction; shaded band: \u00b110 %.",
              ha="center", fontsize=7, color=C["grey"])
     fig.tight_layout(rect=(0, 0.01, 1, 0.95))
     fig.legend(handles, labels, loc="upper center", ncol=4, fontsize=6.8, bbox_to_anchor=(0.5, 1.0))
@@ -1314,11 +1203,7 @@ def build_all(csv_path: str, output_dir: str, data_root: str, config_path: str,
         ("fig1", lambda: figure_signal_chain(data_root, config_path, output_dir)),
         ("fig2", lambda: figure_clock_sync(df, cache, data_root, config_path, output_dir)),
         ("fig3", lambda: figure_matching_tolerance(cache, output_dir)),
-<<<<<<< HEAD
-        ("fig4", lambda: figure_cohort_flow(read("cohort_flow"), output_dir)),
-=======
         ("fig4", lambda: figure_cohort_flow(read("yield"), df, output_dir)),
->>>>>>> 29f5eac (Updated)
         ("fig5", lambda: figure_beat_detection(df, output_dir)),
         ("fig6", lambda: figure_hr_agreement(df, output_dir)),
         ("fig7", lambda: figure_beat_ibi(cache, output_dir)),

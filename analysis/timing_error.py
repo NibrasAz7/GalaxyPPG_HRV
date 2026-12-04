@@ -100,8 +100,6 @@ def cache_timing_errors(cache: dict, combined: pd.DataFrame) -> pd.DataFrame:
     keep = combined[combined["device"].isin(["E4", "GalaxyWatch"])][
         ["participant", "device", "activity", "condition", "rmssd", "ecg_rmssd", "n_segments"]]
     return frame.merge(keep, on=["participant", "device", "activity"], how="left")
-<<<<<<< HEAD
-=======
 
 
 def window_delay_drift(detected_s: np.ndarray, ecg_s: np.ndarray, lag_s: float,
@@ -146,6 +144,9 @@ def delay_drift_summary(cache: dict, df: pd.DataFrame, condition: str = "rest",
     value and changing at its median rate, would leave the search range of the delay estimate
     (``+-search_range_ms`` around zero); the delay is not centred in that range, so the distance to the limit
     in the direction of the drift is used. The value is meaningful only where the drift has a consistent sign.
+    ``delay_median_ms`` and ``margin_median_ms`` are the medians over participants of that delay and of that
+    distance, and ``hours_to_limit_centred`` is the time the cohort rate would need for the whole half-range,
+    i.e. for a delay that started in the centre of the search range.
     """
     rows = [{"participant": p, "device": device, "activity": activity,
              **window_delay_drift(w["detected_s"], w["ecg_s"], w["lag_s"])}
@@ -171,6 +172,9 @@ def delay_drift_summary(cache: dict, df: pd.DataFrame, condition: str = "rest",
                     "n_consistent_sign": int((share >= consistent_share).sum()),
                     "n_positive": int((medians > 0).sum()),
                     "minutes_to_limit_median": float(np.nanmedian(minutes)),
+                    "delay_median_ms": float(delays.median()),
+                    "margin_median_ms": float(np.nanmedian(room)),
+                    "hours_to_limit_centred": search_range_ms / abs(signed) / 60.0 if signed else np.nan,
                     "drift_s_per_hour": abs(signed) * 60.0 / 1000.0})
     return pd.DataFrame(out)
 
@@ -223,4 +227,3 @@ def offset_borrowing_summary(cache: dict, df: pd.DataFrame, far_min: float = 10.
                     "longest_stretch_median_min": float(np.median(stretches)),
                     "longest_stretch_max_min": float(np.max(stretches))})
     return pd.DataFrame(out)
->>>>>>> 29f5eac (Updated)

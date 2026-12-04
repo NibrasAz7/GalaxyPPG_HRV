@@ -98,17 +98,6 @@ def loso_config(config: dict, method_selection_csv: str, participant: str) -> di
     """
     import copy
 
-<<<<<<< HEAD
-    from run_method_selection import derive_priority
-
-    scores = pd.read_csv(method_selection_csv)
-    others = scores[scores["participant"] != participant]
-    summary = others.groupby(["device", "motion_level", "method"]).agg(
-        f1=("f1", "mean"), beat_ibi_mae_ms=("beat_ibi_mae_ms", "median")).reset_index()
-    fold = copy.deepcopy(config)
-    fold.setdefault("detection", {})["priority"] = derive_priority(
-        summary, config.get("detection", {}).get("priority", {}))
-=======
     from run_method_selection import derive_priority, summarise_scores
 
     scores = pd.read_csv(method_selection_csv)
@@ -116,13 +105,10 @@ def loso_config(config: dict, method_selection_csv: str, participant: str) -> di
     fold = copy.deepcopy(config)
     fold.setdefault("detection", {})["priority"] = derive_priority(
         summarise_scores(others), config.get("detection", {}).get("priority", {}))
->>>>>>> 29f5eac (Updated)
     fold["_evaluation_mode"] = "loso"
     return fold
 
 
-<<<<<<< HEAD
-=======
 RESULT_COLUMNS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src", "result_columns.txt")
 
 
@@ -170,7 +156,6 @@ def fixed_priority_config(config: dict, method_selection_csv: str, forbid: Itera
     return fixed
 
 
->>>>>>> 29f5eac (Updated)
 def participant_split(participant: str, config: dict) -> str:
     """``"dev"`` / ``"test"`` membership from ``evaluation`` in the config."""
     evaluation = config.get("evaluation", {})
@@ -279,15 +264,12 @@ def main():
                         help="Leave-one-subject-out: each participant is processed with the "
                              "detector priority derived from the per-window detector scores "
                              "(run_method_selection.py --split all) of all OTHER participants")
-<<<<<<< HEAD
-=======
     parser.add_argument("--priority-from", default=None, metavar="METHOD_SELECTION_CSV",
                         help="Derive the detector priority once from the detector scores in this file "
                              "(run_method_selection.py, development split) and use it for every "
                              "participant; the file must not contain test participants")
     parser.add_argument("--results-dir", default=None,
                         help="Output directory (default: output.results_dir of the configuration)")
->>>>>>> 29f5eac (Updated)
     parser.add_argument("--verbose", action="store_true", help="Enable debug logging")
     args = parser.parse_args()
     if args.loso and args.priority_from:
@@ -319,8 +301,6 @@ def main():
     results_dir = args.results_dir or config["output"]["results_dir"]
     os.makedirs(results_dir, exist_ok=True)
 
-<<<<<<< HEAD
-=======
     if args.priority_from:
         config = fixed_priority_config(config, args.priority_from,
                                        forbid=config.get("evaluation", {}).get("test_participants", []))
@@ -328,7 +308,6 @@ def main():
                     {d: {m: order[0] for m, order in states.items()}
                      for d, states in config["detection"]["priority"].items()})
 
->>>>>>> 29f5eac (Updated)
     tasks: list[tuple[str, str, dict]] = []
     all_dfs: list[pd.DataFrame] = []
     reused = 0
@@ -360,14 +339,6 @@ def main():
     # Aggregate
     if all_dfs:
         combined = pd.concat(all_dfs, ignore_index=True)
-<<<<<<< HEAD
-        # Deterministic row order: workers finish in arbitrary order and reused
-        # CSVs are appended first, so without an explicit sort a parallel or
-        # partial re-run would not reproduce the byte layout of a serial run.
-        sort_columns = [c for c in ("participant", "device", "activity") if c in combined.columns]
-        if sort_columns:
-            combined = combined.sort_values(sort_columns, kind="stable").reset_index(drop=True)
-=======
         # Deterministic row and column order: workers finish in arbitrary order and reused
         # CSVs are appended first, so without an explicit order a parallel or partial
         # re-run would not reproduce the byte layout of a serial run.
@@ -375,7 +346,6 @@ def main():
         if sort_columns:
             combined = combined.sort_values(sort_columns, kind="stable").reset_index(drop=True)
         combined = combined[canonical_columns(combined.columns)]
->>>>>>> 29f5eac (Updated)
         combined_path = os.path.join(results_dir, "combined_results.csv")
         combined.to_csv(combined_path, index=False)
         logger.info("Combined results: %d rows → %s", len(combined), combined_path)

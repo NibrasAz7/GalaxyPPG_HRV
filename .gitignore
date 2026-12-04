@@ -44,14 +44,7 @@ learning/runs/
 # Superseded result sets kept locally for reference
 paper_results_v1_archive/
 fig_v1_archive/
-<<<<<<< HEAD
-/fig
 
 # EPS -> PDF conversions produced by LaTeX builds
 *-eps-converted-to.pdf
-=======
-
-# EPS -> PDF conversions produced by LaTeX builds
-*-eps-converted-to.pdf
-fig/
->>>>>>> 29f5eac (Updated)
+fig/ # A2: the figures stay out of the repository
